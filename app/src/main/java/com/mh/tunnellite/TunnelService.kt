@@ -164,8 +164,13 @@ class TunnelService : VpnService() {
         }
 
         postWorker {
-            if (config == null) {
+            if (config != next) {
+                release()
                 config = next
+                failures = 0
+                ticks = 0
+                totalUp = 0L
+                totalDown = 0L
                 start()
             }
         }
