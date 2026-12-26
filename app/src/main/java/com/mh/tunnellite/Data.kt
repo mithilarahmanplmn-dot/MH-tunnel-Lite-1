@@ -134,23 +134,16 @@ data class Server(
         }
 
         if (type == "OpenVPN" && config.isNotBlank()) {
-            if (!Regex("(?m)^\\s*remote[ \\t]+\\S+").containsMatchIn(config)) {
-                return "OpenVPN profile has no 'remote' line"
-            }
+            ProtocolConfig.openVpnError(config)?.let { return it }
         }
 
         val slowDns = type == "SlowDNS" || type == "SSH + SlowDNS"
 
         if (slowDns) {
-            if (nameserver.isBlank()) return "Enter the SlowDNS nameserver"
-            if (dnsServer.isBlank()) return "Enter the DNS server"
+            ProtocolConfig.slowDnsError(nameserver, dnsServer, port)?.let { return it }
 
             if (host.isNotBlank() && !validHost(host)) {
                 return "Server host is not valid"
-            }
-
-            if (port.isNotBlank() && !validPort(port)) {
-                return "Port must be between 1 and 65535"
             }
         } else {
             if (host.isBlank()) return "Enter the server host"
