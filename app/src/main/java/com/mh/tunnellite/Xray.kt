@@ -66,10 +66,10 @@ private fun outbound(c: String): JSONObject {
     }
 }
 
-fun xrayConfig(c: String): String = obj(
+fun xrayConfig(c: String, outboundInterface: String): String = obj(
     "log" to obj("loglevel" to "warning"),
     "stats" to JSONObject(),
     "policy" to obj("system" to obj("statsOutboundUplink" to true, "statsOutboundDownlink" to true)),
-    "inbounds" to arr(obj("tag" to "tun", "protocol" to "tun", "settings" to obj("name" to "xray0", "MTU" to 1500))),
+    "inbounds" to arr(obj("tag" to "tun", "protocol" to "tun", "settings" to obj("name" to "xray0", "MTU" to 1500, "autoOutboundsInterface" to outboundInterface))),
     "outbounds" to arr(outbound(c.trim()).put("tag", "proxy"))
 ).toString()

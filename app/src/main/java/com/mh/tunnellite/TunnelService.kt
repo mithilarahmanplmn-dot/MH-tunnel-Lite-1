@@ -34,20 +34,47 @@ class TunnelService : VpnService() {
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
             postWorker {
-                val changed = network != null && network != n
-                network = n
+                if (!isPhysicalNetwork(n)) return@postWorker
 
-                if (changed && config != null) {
-                    ui {
-                        Vpn.report(
-                            State.CONNECTING,
-                            "নেটওয়ার্ক বদলেছে, পুনঃসংযোগ"
-                        )
-                    }
-                    start()
+                if (network == null) {
+                    network = n
+                    if (config != null) start()
                 }
             }
         }
+
+        override fun onLost(n: Network) {
+            postWorker {
+                if (network == n) {
+                    val cm = getSystemService(ConnectivityManager::class.java)
+                    network = cm.allNetworks.firstOrNull {
+                        it != n && isPhysicalNetwork(it)
+                    }
+
+                    if (config != null) {
+                        if (network != null) {
+                            ui {
+                                Vpn.report(State.CONNECTING, "নেটওয়ার্ক বদলেছে, পুনঃসংযোগ")
+                            }
+                            start()
+                        } else {
+                            release()
+                            ui {
+                                Vpn.report(State.CONNECTING, "ইন্টারনেট নেটওয়ার্কের অপেক্ষায়")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isPhysicalNetwork(n: Network): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(n) ?: return false
+
+        return !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     override fun onCreate() {
@@ -57,7 +84,12 @@ class TunnelService : VpnService() {
         Libv2ray.initCoreEnv(filesDir.absolutePath, "")
 
         getSystemService(ConnectivityManager::class.java)
-            .registerDefaultNetworkCallback(callback)
+            .registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build(),
+                callback
+            )
 
         worker.scheduleWithFixedDelay(
             { monitor() },
@@ -155,11 +187,36 @@ class TunnelService : VpnService() {
         tun = null
     }
 
+    private fun physicalInterfaceName(): String {
+        val cm = getSystemService(ConnectivityManager::class.java)
+
+        fun findName(n: Network?): String? {
+            if (n == null) return null
+
+            val caps = cm.getNetworkCapabilities(n) ?: return null
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return null
+
+            return cm.getLinkProperties(n)?.interfaceName
+                ?.takeIf { it.isNotBlank() && it != "xray0" }
+        }
+
+        findName(network)?.let { return it }
+        findName(cm.activeNetwork)?.let { return it }
+
+        return cm.allNetworks
+            .mapNotNull { findName(it) }
+            .firstOrNull()
+            ?: error("সক্রিয় Wi-Fi/Mobile interface পাওয়া যায়নি")
+    }
+
     private fun start() {
         if (stopping.get()) return
         release()
 
         try {
+            val coreConfig = xrayConfig(config!!, physicalInterfaceName())
+
             val fd = Builder()
                 .setSession("MH TUNNEL LITE")
                 .setMtu(1500)
@@ -193,7 +250,7 @@ class TunnelService : VpnService() {
             )
 
             core = c
-            c.startLoop(config!!, fd.fd)
+            c.startLoop(coreConfig, fd.fd)
 
             check(c.isRunning) {
                 "ইঞ্জিন চালু হয়নি"
@@ -224,22 +281,8 @@ class TunnelService : VpnService() {
         if (config == null) return
 
         try {
-            var up = 0L
-            var down = 0L
-
-            c.queryAllOutboundTrafficStats()
-                .split(';')
-                .map { it.split(',') }
-                .filter { it.size == 3 }
-                .forEach {
-                    val amount = it[2].toLongOrNull() ?: 0L
-
-                    if (it[1] == "uplink") {
-                        up += amount
-                    } else {
-                        down += amount
-                    }
-                }
+            val up = c.queryStats("proxy", "uplink")
+            val down = c.queryStats("proxy", "downlink")
 
             ui {
                 Vpn.traffic(up, down)

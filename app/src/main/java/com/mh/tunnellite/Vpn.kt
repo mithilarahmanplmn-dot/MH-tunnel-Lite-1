@@ -71,10 +71,10 @@ object Vpn : Tunnel {
         if (!state.stopped && state != State.PERMISSION_REQUIRED) return
         current = s.name; xray = s.protocol in XRAY
         if (xray) {
-            val json = try { xrayConfig(s.config) } catch (e: Exception) { return fail("কনফিগ সঠিক নয়: ${e.message}") }
+
             clock?.cancel(); seconds = 0; rx = 0; tx = 0; state = State.CONNECTING
             app = context.applicationContext
-            val i = Intent(context, TunnelService::class.java).putExtra("config", json)
+            val i = Intent(context, TunnelService::class.java).putExtra("config", s.config)
             if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
             return
         }
