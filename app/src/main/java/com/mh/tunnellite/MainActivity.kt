@@ -448,9 +448,9 @@ private fun protocolFor(type: String): String {
 private fun ConfigField(
     label: String,
     value: String,
-    onValueChange: (String) -> Unit,
     secret: Boolean = false,
-    lines: Int = 1
+    lines: Int = 1,
+    onValueChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value,
@@ -548,12 +548,9 @@ fun Editor(
                 ConfigField("Username / UUID", server.user) {
                     server = server.copy(user = it)
                 }
-                ConfigField(
-                    "Password",
-                    server.pass,
-                    { server = server.copy(pass = it) },
-                    secret = true
-                )
+                ConfigField("Password", server.pass, secret = true) {
+                    server = server.copy(pass = it)
+                }
 
                 HorizontalDivider(color = Neon.copy(alpha = 0.3f))
                 Text("SSL / TLS", color = Neon)
@@ -591,21 +588,15 @@ fun Editor(
                 HorizontalDivider(color = Neon.copy(alpha = 0.3f))
                 Text("CUSTOM PAYLOAD", color = Neon)
 
-                ConfigField(
-                    "Custom Payload",
-                    server.customPayload,
-                    { server = server.copy(customPayload = it) },
-                    lines = 4
-                )
+                ConfigField("Custom Payload", server.customPayload, lines = 4) {
+                    server = server.copy(customPayload = it)
+                }
 
                 Text("PROTOCOL CONFIGURATION", color = Neon)
 
-                ConfigField(
-                    "Config / Share Link / JSON",
-                    server.config,
-                    { server = server.copy(config = it) },
-                    lines = 6
-                )
+                ConfigField("Config / Share Link / JSON", server.config, lines = 6) {
+                    server = server.copy(config = it)
+                }
 
                 Text(
                     "Only integrated protocol engines can connect.",
