@@ -12,6 +12,7 @@ import libv2ray.CoreController
 import libv2ray.Libv2ray
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class TunnelService : VpnService() {
 
@@ -21,6 +22,7 @@ class TunnelService : VpnService() {
 
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val stopping = AtomicBoolean(false)
 
     private var core: CoreController? = null
     private var tun: ParcelFileDescriptor? = null
@@ -31,7 +33,7 @@ class TunnelService : VpnService() {
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
-            worker.execute {
+            postWorker {
                 val changed = network != null && network != n
                 network = n
 
@@ -127,7 +129,7 @@ class TunnelService : VpnService() {
             startForeground(1, note)
         }
 
-        worker.execute {
+        postWorker {
             if (config == null) {
                 config = next
                 start()
@@ -135,6 +137,10 @@ class TunnelService : VpnService() {
         }
 
         return START_NOT_STICKY
+    }
+
+    private fun postWorker(task: () -> Unit) {
+        runCatching { worker.execute(task) }
     }
 
     private fun ui(f: () -> Unit) {
@@ -150,6 +156,7 @@ class TunnelService : VpnService() {
     }
 
     private fun start() {
+        if (stopping.get()) return
         release()
 
         try {
@@ -279,7 +286,9 @@ class TunnelService : VpnService() {
     }
 
     private fun finish(state: State, message: String) {
-        worker.execute {
+        if (!stopping.compareAndSet(false, true)) return
+
+        postWorker {
             config = null
             release()
 
@@ -299,12 +308,14 @@ class TunnelService : VpnService() {
     }
 
     override fun onDestroy() {
+        stopping.set(true)
+
         runCatching {
             getSystemService(ConnectivityManager::class.java)
                 .unregisterNetworkCallback(callback)
         }
 
-        worker.execute {
+        postWorker {
             config = null
             release()
         }
