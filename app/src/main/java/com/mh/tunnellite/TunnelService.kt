@@ -285,7 +285,10 @@ class TunnelService : VpnService() {
         if (config == null) return
 
         try {
-            if (!c.getIsRunning()) return
+            if (!c.getIsRunning()) {
+            finish(State.FAILED, "Xray ইঞ্জিন বন্ধ হয়ে গেছে")
+            return
+        }
 
             var up = 0L
             var down = 0L
