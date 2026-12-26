@@ -66,7 +66,7 @@ fun Home(vm: Servers, go: (String) -> Unit) {
     val state = Vpn.state
     fun start() { vm.selected?.let { Vpn.connect(context, it) } }
     val permission = rememberLauncherForActivityResult(StartActivityForResult()) {
-        if (it.resultCode == ComponentActivity.RESULT_OK) start() else Vpn.report(State.DISCONNECTED, "VPN অনুমতি দেওয়া হয়নি")
+        if (it.resultCode == android.app.Activity.RESULT_OK) start() else Vpn.report(State.DISCONNECTED, "VPN অনুমতি দেওয়া হয়নি")
     }
     val ring by animateColorAsState(when (state) {
         State.CONNECTED -> Cyan; State.FAILED -> Color.Red; State.IDLE, State.DISCONNECTED -> Color(0xFF1D4ED8); else -> Color.Yellow }, label = "ring")
