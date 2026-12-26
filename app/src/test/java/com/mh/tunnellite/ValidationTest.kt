@@ -98,4 +98,82 @@ class ValidationTest {
         assertTrue(State.FAILED.stopped)
         assertFalse(State.CONNECTING.stopped)
     }
+
+
+    private fun assertInvalidXray(config: String) {
+        assertFalse(
+            "Configuration should be rejected",
+            runCatching { validateXrayProfile(config) }.isSuccess
+        )
+    }
+
+    @Test
+    fun validVmessXrayProfile() {
+        validateXrayProfile(
+            """{"protocol":"vmess","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
+        )
+    }
+
+    @Test
+    fun validVlessXrayProfile() {
+        validateXrayProfile(
+            """{"protocol":"vless","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
+        )
+    }
+
+    @Test
+    fun validTrojanXrayProfile() {
+        validateXrayProfile(
+            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":443,"password":"test-password"}]}}"""
+        )
+    }
+
+    @Test
+    fun validShadowsocksXrayProfile() {
+        validateXrayProfile(
+            """{"protocol":"shadowsocks","settings":{"servers":[{"address":"vpn.example.com","port":8388,"method":"aes-128-gcm","password":"test-password"}]}}"""
+        )
+    }
+
+    @Test
+    fun rejectEmptyXrayProfile() {
+        assertInvalidXray("")
+        assertInvalidXray("   ")
+    }
+
+    @Test
+    fun rejectInvalidXrayHost() {
+        assertInvalidXray(
+            """{"protocol":"trojan","settings":{"servers":[{"address":"bad host","port":443,"password":"test"}]}}"""
+        )
+    }
+
+    @Test
+    fun rejectInvalidXrayPort() {
+        assertInvalidXray(
+            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":70000,"password":"test"}]}}"""
+        )
+    }
+
+    @Test
+    fun rejectMissingTrojanPassword() {
+        assertInvalidXray(
+            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":443,"password":""}]}}"""
+        )
+    }
+
+    @Test
+    fun rejectMissingVlessUserId() {
+        assertInvalidXray(
+            """{"protocol":"vless","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":""}]}]}}"""
+        )
+    }
+
+    @Test
+    fun rejectUnsupportedXrayProtocol() {
+        assertInvalidXray(
+            """{"protocol":"unknown","settings":{}}"""
+        )
+    }
+
 }
