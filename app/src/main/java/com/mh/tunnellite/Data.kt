@@ -11,6 +11,8 @@ import com.wireguard.config.Config
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.net.InetAddress
+import java.net.Inet6Address
 
 val TUNNEL_TYPES = listOf(
     "SSH",
@@ -82,8 +84,20 @@ data class Server(
 
     fun error(): String? {
         if (name.isBlank()) return "Enter a configuration name"
+        if (name.length > 80) return "Name must be 80 characters or fewer"
 
-        if (protocol == "WireGuard") {
+        // Backward compatibility for older Server constructors.
+        val type = if (tunnelType == "WireGuard" && protocol != "WireGuard") {
+            protocol
+        } else {
+            tunnelType
+        }
+
+        if (type !in TUNNEL_TYPES && type !in XRAY) {
+            return "Unknown tunnel type: $type"
+        }
+
+        if (type == "WireGuard") {
             return try {
                 Config.parse(config.byteInputStream())
                 null
@@ -92,7 +106,7 @@ data class Server(
             }
         }
 
-        if (protocol in XRAY) {
+        if (type in XRAY) {
             return try {
                 xrayConfig(config)
                 null
@@ -101,16 +115,125 @@ data class Server(
             }
         }
 
-        if (host.isBlank()) return "Enter the server host"
-        if (port.toIntOrNull() !in 1..65535) {
-            return "Port must be between 1 and 65535"
-        }
-
-        if (proxyPort.isNotBlank() && proxyPort.toIntOrNull() !in 1..65535) {
+        if (proxyPort.isNotBlank() && !validPort(proxyPort)) {
             return "Proxy port must be between 1 and 65535"
         }
 
+        val optionalHosts = listOf(
+            "Proxy host" to proxyHost,
+            "SNI" to sni,
+            "SSL host" to sslHost,
+            "Nameserver" to nameserver,
+            "DNS server" to dnsServer
+        )
+
+        for ((label, value) in optionalHosts) {
+            if (value.isNotBlank() && !validHost(value)) {
+                return "$label is not a valid host name or IP address"
+            }
+        }
+
+        if (type == "OpenVPN" && config.isNotBlank()) {
+            if (!Regex("(?m)^\\s*remote[ \\t]+\\S+").containsMatchIn(config)) {
+                return "OpenVPN profile has no 'remote' line"
+            }
+        }
+
+        val slowDns = type == "SlowDNS" || type == "SSH + SlowDNS"
+
+        if (slowDns) {
+            if (nameserver.isBlank()) return "Enter the SlowDNS nameserver"
+            if (dnsServer.isBlank()) return "Enter the DNS server"
+
+            if (host.isNotBlank() && !validHost(host)) {
+                return "Server host is not valid"
+            }
+
+            if (port.isNotBlank() && !validPort(port)) {
+                return "Port must be between 1 and 65535"
+            }
+        } else {
+            if (host.isBlank()) return "Enter the server host"
+            if (!validHost(host)) return "Server host is not valid"
+            if (!validPort(port)) return "Port must be between 1 and 65535"
+        }
+
+        if (type.startsWith("SSH") && user.isBlank()) {
+            return "Enter the SSH username"
+        }
+
+        if (type == "SSH + HTTP Proxy") {
+            if (proxyHost.isBlank() || proxyPort.isBlank()) {
+                return "Enter the proxy host and port"
+            }
+        }
+
+        if ((type == "SOCKS Proxy" || type == "HTTP Proxy") &&
+            pass.isNotEmpty() && user.isBlank()
+        ) {
+            return "Enter the proxy username for this password"
+        }
+
         return null
+    }
+}
+
+
+fun validPort(port: String): Boolean {
+    val number = port.toIntOrNull() ?: return false
+    return number in 1..65535
+}
+
+fun validHost(raw: String): Boolean {
+    val value = raw.trim()
+    if (value.isEmpty() || value.length > 253) return false
+
+    val bracketed = value.startsWith("[") || value.endsWith("]")
+    if (bracketed &&
+        !(value.startsWith("[") && value.endsWith("]"))
+    ) return false
+
+    val host = if (bracketed) {
+        value.substring(1, value.length - 1)
+    } else {
+        value
+    }
+
+    if (host.isEmpty()) return false
+
+    if (':' in host) {
+        if ('%' in host) return false
+        return try {
+            InetAddress.getByName(host) is Inet6Address
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    if (bracketed) return false
+
+    if (host.all { it.isDigit() || it == '.' }) {
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+
+        return parts.all { part ->
+            if (part.isEmpty()) {
+                false
+            } else {
+                val number = part.toIntOrNull()
+                number != null && number in 0..255
+            }
+        }
+    }
+
+    val domain = host.removeSuffix(".")
+    if (domain.isEmpty()) return false
+
+    return domain.split('.').all { label ->
+        label.length in 1..63 &&
+            label.first().isLetterOrDigit() &&
+            label.last().isLetterOrDigit() &&
+            label.all { it.isLetterOrDigit() || it == '-' }
     }
 }
 
