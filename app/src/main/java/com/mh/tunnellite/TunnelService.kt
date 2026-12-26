@@ -273,6 +273,7 @@ class TunnelService : VpnService() {
             totalDown = 0L
 
             ui {
+                Vpn.traffic(0L, 0L)
                 Vpn.latency = ms
                 Vpn.report(State.CONNECTED, "সংযুক্ত")
             }
