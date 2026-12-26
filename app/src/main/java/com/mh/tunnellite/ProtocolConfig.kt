@@ -23,9 +23,9 @@ object ProtocolConfig {
     }
 
     fun openVpnRemotes(config: String): List<OpenVpnRemote> {
-        val defaultProtocol = Regex("(?mi)^\\s*proto\\s+(\\S+)")
+        val defaultProtocol = Regex("(?mi)^[ \\t]*proto[ \\t]+(\\S+)")
             .find(config)?.groupValues?.get(1)?.lowercase() ?: "udp"
-        return Regex("(?mi)^\\s*remote\\s+(\\S+)(?:\\s+(\\d+))?(?:\\s+(\\S+))?")
+        return Regex("(?mi)^[ \\t]*remote[ \\t]+(\\S+)(?:[ \\t]+(\\d+))?(?:[ \\t]+(\\S+))?")
             .findAll(config).mapNotNull { match ->
                 val host = match.groupValues[1]
                 val port = match.groupValues[2].ifBlank { "1194" }.toIntOrNull()
