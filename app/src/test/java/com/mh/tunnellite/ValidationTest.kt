@@ -110,28 +110,28 @@ class ValidationTest {
     @Test
     fun validVmessXrayProfile() {
         validateXrayProfile(
-            """{"protocol":"vmess","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
+            """{"protocol":"vmess","streamSettings":{"network":"tcp","security":"none"},"settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
         )
     }
 
     @Test
     fun validVlessXrayProfile() {
         validateXrayProfile(
-            """{"protocol":"vless","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
+            """{"protocol":"vless","streamSettings":{"network":"tcp","security":"none"},"settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":"test-user"}]}]}}"""
         )
     }
 
     @Test
     fun validTrojanXrayProfile() {
         validateXrayProfile(
-            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":443,"password":"test-password"}]}}"""
+            """{"protocol":"trojan","streamSettings":{"network":"tcp","security":"none"},"settings":{"servers":[{"address":"vpn.example.com","port":443,"password":"test-password"}]}}"""
         )
     }
 
     @Test
     fun validShadowsocksXrayProfile() {
         validateXrayProfile(
-            """{"protocol":"shadowsocks","settings":{"servers":[{"address":"vpn.example.com","port":8388,"method":"aes-128-gcm","password":"test-password"}]}}"""
+            """{"protocol":"shadowsocks","streamSettings":{"network":"tcp","security":"none"},"settings":{"servers":[{"address":"vpn.example.com","port":8388,"method":"aes-128-gcm","password":"test-password"}]}}"""
         )
     }
 
@@ -144,28 +144,28 @@ class ValidationTest {
     @Test
     fun rejectInvalidXrayHost() {
         assertInvalidXray(
-            """{"protocol":"trojan","settings":{"servers":[{"address":"bad host","port":443,"password":"test"}]}}"""
+            """{"protocol":"trojan","streamSettings":{"network":"tcp","security":"none"},"settings":{"servers":[{"address":"bad host","port":443,"password":"test"}]}}"""
         )
     }
 
     @Test
     fun rejectInvalidXrayPort() {
         assertInvalidXray(
-            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":70000,"password":"test"}]}}"""
+            """{"protocol":"trojan","streamSettings":{"network":"tcp","security":"none"},"settings":{"servers":[{"address":"vpn.example.com","port":70000,"password":"test"}]}}"""
         )
     }
 
     @Test
     fun rejectMissingTrojanPassword() {
         assertInvalidXray(
-            """{"protocol":"trojan","settings":{"servers":[{"address":"vpn.example.com","port":443,"password":""}]}}"""
+            """{"protocol":"trojan","streamSettings":{"network":"tcp","security":"none"},"settings":{"servers":[{"address":"vpn.example.com","port":443,"password":""}]}}"""
         )
     }
 
     @Test
     fun rejectMissingVlessUserId() {
         assertInvalidXray(
-            """{"protocol":"vless","settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":""}]}]}}"""
+            """{"protocol":"vless","streamSettings":{"network":"tcp","security":"none"},"settings":{"vnext":[{"address":"vpn.example.com","port":443,"users":[{"id":""}]}]}}"""
         )
     }
 
