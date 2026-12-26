@@ -73,3 +73,8 @@ fun xrayConfig(c: String, outboundInterface: String): String = obj(
     "inbounds" to arr(obj("tag" to "tun", "protocol" to "tun", "settings" to obj("name" to "xray0", "MTU" to 1500, "autoOutboundsInterface" to outboundInterface))),
     "outbounds" to arr(outbound(c.trim()).put("tag", "proxy"))
 ).toString()
+
+
+fun validateXrayProfile(c: String) {
+    outbound(c.trim())
+}

@@ -30,6 +30,8 @@ class TunnelService : VpnService() {
     private var network: Network? = null
     private var ticks = 0
     private var failures = 0
+    private var totalUp = 0L
+    private var totalDown = 0L
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(n: Network) {
@@ -262,6 +264,8 @@ class TunnelService : VpnService() {
 
             failures = 0
             ticks = 0
+            totalUp = 0L
+            totalDown = 0L
 
             ui {
                 Vpn.latency = ms
@@ -281,11 +285,31 @@ class TunnelService : VpnService() {
         if (config == null) return
 
         try {
-            val up = c.queryStats("proxy", "uplink")
-            val down = c.queryStats("proxy", "downlink")
+            if (!c.getIsRunning()) return
+
+            var up = 0L
+            var down = 0L
+
+            c.queryAllOutboundTrafficStats().split(';').forEach { entry ->
+                if (entry.isBlank()) return@forEach
+
+                val fields = entry.split(',', limit = 3)
+                if (fields.size != 3 || fields[0] != "proxy") {
+                    return@forEach
+                }
+
+                val bytes = fields[2].toLongOrNull() ?: return@forEach
+
+                when (fields[1]) {
+                    "uplink" -> up += bytes
+                    "downlink" -> down += bytes
+                }
+            }
 
             ui {
-                Vpn.traffic(up, down)
+                totalUp += up
+                totalDown += down
+                Vpn.traffic(totalUp, totalDown)
             }
 
             if (++ticks % 15 == 0) {

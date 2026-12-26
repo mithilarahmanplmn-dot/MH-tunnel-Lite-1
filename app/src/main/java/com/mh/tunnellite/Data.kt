@@ -108,7 +108,7 @@ data class Server(
 
         if (type in XRAY) {
             return try {
-                xrayConfig(config)
+                validateXrayProfile(config)
                 null
             } catch (e: Exception) {
                 "Invalid Xray configuration: ${e.message}"
