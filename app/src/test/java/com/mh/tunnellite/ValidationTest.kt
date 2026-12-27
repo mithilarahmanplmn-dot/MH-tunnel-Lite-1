@@ -176,4 +176,314 @@ class ValidationTest {
         )
     }
 
+
+
+    @Test
+    fun validVlessTlsWebSocketProfile() {
+        validateXrayProfile(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"ws",
+                    "security":"tls",
+                    "tlsSettings":{
+                        "serverName":"vpn.example.com",
+                        "alpn":["h2","http/1.1"]
+                    },
+                    "wsSettings":{
+                        "path":"/tunnel",
+                        "headers":{"Host":"vpn.example.com"}
+                    }
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun validVlessRealityGrpcProfile() {
+        validateXrayProfile(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"grpc",
+                    "security":"reality",
+                    "realitySettings":{
+                        "serverName":"vpn.example.com",
+                        "publicKey":"test-public-key",
+                        "shortId":"12345678",
+                        "fingerprint":"chrome",
+                        "spiderX":"/"
+                    },
+                    "grpcSettings":{
+                        "serviceName":"tunnel"
+                    }
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun validVmessTlsTcpProfile() {
+        validateXrayProfile(
+            """{
+                "protocol":"vmess",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"tls",
+                    "tlsSettings":{
+                        "serverName":"vpn.example.com"
+                    }
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "alterId":0,
+                            "security":"auto"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun validTrojanGrpcTlsProfile() {
+        validateXrayProfile(
+            """{
+                "protocol":"trojan",
+                "streamSettings":{
+                    "network":"grpc",
+                    "security":"tls",
+                    "tlsSettings":{
+                        "serverName":"vpn.example.com"
+                    },
+                    "grpcSettings":{
+                        "serviceName":"secure-tunnel"
+                    }
+                },
+                "settings":{
+                    "servers":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "password":"test-password"
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun validShadowsocksProfileWithTcp() {
+        validateXrayProfile(
+            """{
+                "protocol":"shadowsocks",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"none"
+                },
+                "settings":{
+                    "servers":[{
+                        "address":"vpn.example.com",
+                        "port":8388,
+                        "method":"aes-128-gcm",
+                        "password":"test-password"
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectMissingRealitySettings() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"reality"
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectMissingRealityPublicKey() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"reality",
+                    "realitySettings":{
+                        "serverName":"vpn.example.com"
+                    }
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectUnsupportedTransport() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"unsupported-network",
+                    "security":"none"
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectUnsupportedSecurityMode() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"unknown-security"
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":"none"
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectEmptyVlessServerList() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"none"
+                },
+                "settings":{
+                    "vnext":[]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectEmptyTrojanServerList() {
+        assertInvalidXray(
+            """{
+                "protocol":"trojan",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"none"
+                },
+                "settings":{
+                    "servers":[]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectMissingVmessUserList() {
+        assertInvalidXray(
+            """{
+                "protocol":"vmess",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"none"
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[]
+                    }]
+                }
+            }"""
+        )
+    }
+
+    @Test
+    fun rejectMissingVlessEncryptionValue() {
+        assertInvalidXray(
+            """{
+                "protocol":"vless",
+                "streamSettings":{
+                    "network":"tcp",
+                    "security":"none"
+                },
+                "settings":{
+                    "vnext":[{
+                        "address":"vpn.example.com",
+                        "port":443,
+                        "users":[{
+                            "id":"test-user",
+                            "encryption":""
+                        }]
+                    }]
+                }
+            }"""
+        )
+    }
+
 }
