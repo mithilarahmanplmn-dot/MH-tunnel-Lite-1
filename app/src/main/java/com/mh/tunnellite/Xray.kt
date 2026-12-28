@@ -202,6 +202,10 @@ private fun stream(
             ?: parameter("serverName")
             ?: host.substringBefore(",")
 
+        require(serverName.isNotBlank()) {
+            "TLS/REALITY serverName নেই"
+        }
+
         val tls = obj(
             "serverName" to serverName,
             "fingerprint" to (parameter("fp") ?: "chrome")
@@ -370,22 +374,50 @@ private fun parseTrojan(uri: Uri): JSONObject {
 }
 
 private fun parseShadowsocks(uri: Uri): JSONObject {
-    require(uri.getQueryParameter("plugin") == null) {
+    var source = uri
+
+    // Legacy SIP002: ss://BASE64(method:password@host:port)
+    if (source.host.isNullOrBlank()) {
+        val encoded = source.toString()
+            .substringAfter("://", "")
+            .substringBefore("#")
+            .trim()
+
+        require(encoded.isNotBlank()) {
+            "Shadowsocks link খালি"
+        }
+
+        val decoded = try {
+            decodeUrlSafe(encoded)
+        } catch (_: Exception) {
+            error("Shadowsocks Base64 link সঠিক নয়")
+        }
+
+        val normalized = decoded.removePrefix("ss://")
+        source = Uri.parse("ss://$normalized")
+    }
+
+    require(source.getQueryParameter("plugin") == null) {
         "Shadowsocks plugin এই parser-এ সমর্থিত নয়"
     }
 
-    val host = uri.host ?: error("Shadowsocks server address নেই")
-    val port = uri.port
+    val host = source.host
+        ?: error("Shadowsocks server address নেই")
 
+    val port = source.port
     requireServer(host, port)
 
-    val rawUserInfo = uri.encodedUserInfo
+    val rawUserInfo = source.encodedUserInfo
         ?: error("Shadowsocks method/password নেই")
 
+    // SIP002 user-info may be Base64 or percent-encoded plaintext.
     val decodedUserInfo = try {
         decodeUrlSafe(rawUserInfo)
+            .takeIf { it.contains(':') }
+            ?: source.userInfo
+            ?: rawUserInfo
     } catch (_: Exception) {
-        uri.userInfo ?: rawUserInfo
+        source.userInfo ?: rawUserInfo
     }
 
     val separator = decodedUserInfo.indexOf(':')
@@ -394,7 +426,7 @@ private fun parseShadowsocks(uri: Uri): JSONObject {
         "Shadowsocks method/password সঠিক নয়"
     }
 
-    val method = decodedUserInfo.substring(0, separator)
+    val method = decodedUserInfo.substring(0, separator).trim()
     val password = decodedUserInfo.substring(separator + 1)
 
     require(method.isNotBlank() && password.isNotBlank()) {
@@ -576,9 +608,25 @@ fun validateXrayProfile(configuration: String) {
             "Xray security mode সমর্থিত নয়: $security"
         }
 
+        if (security == "tls") {
+            val tls = streamSettings.optJSONObject("tlsSettings")
+                ?: error("TLS settings নেই")
+            require(tls.optString("serverName").isNotBlank()) {
+                "TLS serverName নেই"
+            }
+        }
+
         if (security == "reality") {
+            require(protocol == "vless") {
+                "REALITY শুধু VLESS-এর জন্য সমর্থিত"
+            }
+
             val reality = streamSettings.optJSONObject("realitySettings")
                 ?: error("REALITY settings নেই")
+
+            require(reality.optString("serverName").isNotBlank()) {
+                "REALITY serverName নেই"
+            }
 
             require(reality.optString("publicKey").isNotBlank()) {
                 "REALITY public key নেই"

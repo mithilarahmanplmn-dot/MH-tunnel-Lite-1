@@ -256,6 +256,7 @@ private fun b64(s: String) =
 /** Reads an exported list, a WireGuard/OpenVPN file, or a share link. */
 fun parseImport(raw: String): List<Server> {
     val t = raw.trim()
+    require(t.isNotBlank()) { "Configuration খালি" }
 
     if (t.startsWith("[")) {
         return JSONArray(t).let { a ->
@@ -265,13 +266,14 @@ fun parseImport(raw: String): List<Server> {
 
     if (t.contains("[Interface]")) {
         val end = Regex("(?m)^\\s*Endpoint\\s*=\\s*(.+):(\\d+)").find(t)
+        require(end != null) { "WireGuard Endpoint নেই" }
         return listOf(
             Server(
                 name = "WireGuard",
                 protocol = "WireGuard",
                 tunnelType = "WireGuard",
-                host = end?.groupValues?.get(1) ?: "",
-                port = end?.groupValues?.get(2) ?: "",
+                host = end.groupValues[1],
+                port = end.groupValues[2],
                 config = t
             )
         )
@@ -290,41 +292,63 @@ fun parseImport(raw: String): List<Server> {
         )
     }
 
-    if (t.startsWith("vmess://")) {
-        val o = JSONObject(b64(t.removePrefix("vmess://")))
+    val schemeText = t.substringBefore("://", "").lowercase()
+
+    if (schemeText == "vmess") {
+        val encoded = t.substringAfter("://").substringBefore("#")
+        val o = JSONObject(decode(encoded))
+        val host = o.optString("add").trim()
+        val port = o.optString("port").trim()
+        val userId = o.optString("id").trim()
+
+        require(validHost(host)) { "VMess server address ভুল" }
+        require(validPort(port)) { "VMess port ভুল" }
+        require(userId.isNotBlank()) { "VMess user ID নেই" }
+
         return listOf(
             Server(
-                name = o.optString("ps", "VMess"),
+                name = o.optString("ps").ifBlank { "VMess" },
                 protocol = "VMess",
                 tunnelType = "VMess",
-                host = o.getString("add"),
-                port = o.getString("port"),
-                user = o.getString("id"),
+                host = host,
+                port = port,
+                user = userId,
                 config = t
             )
         )
     }
 
     val u = Uri.parse(t)
+    val scheme = u.scheme?.lowercase()
     val proto = mapOf(
         "vless" to "VLESS",
         "trojan" to "Trojan",
         "ss" to "Shadowsocks",
         "ssh" to "SSH"
-    )[u.scheme]
+    )[scheme]
 
-    require(proto != null && u.host != null && u.port > 0) {
-        "Unsupported configuration format"
+    require(proto != null) { "Unsupported configuration format" }
+
+    val host = u.host.orEmpty()
+    val port = u.port
+
+    require(validHost(host)) { "$proto server address ভুল" }
+    require(port in 1..65535) { "$proto port ভুল" }
+
+    if (proto == "VLESS" || proto == "Trojan") {
+        require(u.userInfo.orEmpty().isNotBlank()) {
+            "$proto user information নেই"
+        }
     }
 
     return listOf(
         Server(
-            name = u.fragment ?: proto,
+            name = u.fragment?.ifBlank { null } ?: proto,
             protocol = proto,
             tunnelType = proto,
-            host = u.host!!,
-            port = u.port.toString(),
-            user = u.userInfo ?: "",
+            host = host,
+            port = port.toString(),
+            user = u.userInfo.orEmpty(),
             config = t
         )
     )
