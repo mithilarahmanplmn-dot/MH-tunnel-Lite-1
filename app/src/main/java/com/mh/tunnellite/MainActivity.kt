@@ -551,6 +551,9 @@ fun Editor(
                 ConfigField("Password", server.pass, secret = true) {
                     server = server.copy(pass = it)
                 }
+                ConfigField("SSH Host Key SHA-256", server.hostKeySha256) {
+                    server = server.copy(hostKeySha256 = it.trim())
+                }
 
                 HorizontalDivider(color = Neon.copy(alpha = 0.3f))
                 Text("SSL / TLS", color = Neon)

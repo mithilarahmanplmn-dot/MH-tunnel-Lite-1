@@ -61,7 +61,8 @@ data class Server(
     val tunnelId: String = "",
     val proxyHost: String = "",
     val proxyPort: String = "",
-    val customPayload: String = ""
+    val customPayload: String = "",
+    val hostKeySha256: String = ""
 ) {
     fun json() = JSONObject()
         .put("id", id)
@@ -81,6 +82,7 @@ data class Server(
         .put("proxyHost", proxyHost)
         .put("proxyPort", proxyPort)
         .put("customPayload", customPayload)
+        .put("hostKeySha256", hostKeySha256)
 
     fun error(): String? {
         if (name.isBlank()) return "Enter a configuration name"
@@ -247,7 +249,8 @@ fun fromJson(o: JSONObject) = Server(
     tunnelId = o.optString("tunnelId"),
     proxyHost = o.optString("proxyHost"),
     proxyPort = o.optString("proxyPort"),
-    customPayload = o.optString("customPayload")
+    customPayload = o.optString("customPayload"),
+    hostKeySha256 = o.optString("hostKeySha256")
 )
 
 private fun b64(s: String) =
