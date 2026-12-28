@@ -468,6 +468,54 @@ private fun ConfigField(
 }
 
 @Composable
+private fun ConfigChoice(
+    label: String,
+    value: String,
+    options: List<String>,
+    onChange: (String) -> Unit
+) {
+    var expanded by remember(label) { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Box {
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(value.ifBlank { options.firstOrNull() ?: "Select" })
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option) },
+                        onClick = {
+                            onChange(option)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfigToggle(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = Muted, fontSize = 12.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
 fun Editor(
     first: Server,
     close: () -> Unit,
@@ -475,6 +523,16 @@ fun Editor(
 ) {
     var server by remember(first.id) { mutableStateOf(first) }
     var expanded by remember { mutableStateOf(false) }
+
+    val sshTypes = setOf(
+        "SSH", "SSH + SSL", "SSH + HTTP Proxy", "SSH + SlowDNS"
+    )
+    val v2rayTypes = setOf(
+        "VMess", "VLESS", "Trojan", "Shadowsocks", "Xray"
+    )
+    val isSsh = server.tunnelType in sshTypes
+    val isV2Ray = server.tunnelType in v2rayTypes ||
+        server.protocol == "V2Ray"
 
     AlertDialog(
         onDismissRequest = close,
@@ -505,7 +563,6 @@ fun Editor(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("TUNNEL TYPE", color = Neon)
-
                 Box {
                     OutlinedButton(
                         onClick = { expanded = true },
@@ -513,7 +570,6 @@ fun Editor(
                     ) {
                         Text(server.tunnelType)
                     }
-
                     DropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
@@ -534,71 +590,276 @@ fun Editor(
                 }
 
                 HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-                Text("GENERAL", color = Neon)
-
                 ConfigField("Config Name", server.name) {
                     server = server.copy(name = it)
                 }
-                ConfigField("SSH Host / Server IP", server.host) {
-                    server = server.copy(host = it)
-                }
-                ConfigField("SSH Port", server.port) {
-                    server = server.copy(port = it)
-                }
-                ConfigField("Username / UUID", server.user) {
-                    server = server.copy(user = it)
-                }
-                ConfigField("Password", server.pass, secret = true) {
-                    server = server.copy(pass = it)
-                }
-                ConfigField("SSH Host Key SHA-256", server.hostKeySha256) {
-                    server = server.copy(hostKeySha256 = it.trim())
-                }
 
-                HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-                Text("SSL / TLS", color = Neon)
+                if (isSsh) {
+                    Text("SSH MODE", color = Neon)
+                    ConfigChoice(
+                        "Mode", server.sshMode,
+                        listOf("Standard", "HCR")
+                    ) { server = server.copy(sshMode = it) }
 
-                ConfigField("SSL Host", server.sslHost) {
-                    server = server.copy(sslHost = it)
-                }
-                ConfigField("SNI", server.sni) {
-                    server = server.copy(sni = it)
-                }
+                    ConfigChoice(
+                        "Method", server.sshMethod,
+                        listOf("Payload", "Enhanced", "TLS", "SlowDNS")
+                    ) { server = server.copy(sshMethod = it) }
 
-                HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-                Text("PROXY SETTINGS", color = Neon)
+                    HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                    Text("ACCOUNT", color = Neon)
 
-                ConfigField("Proxy Host", server.proxyHost) {
-                    server = server.copy(proxyHost = it)
-                }
-                ConfigField("Proxy Port", server.proxyPort) {
-                    server = server.copy(proxyPort = it)
-                }
+                    ConfigField("SSH Host", server.host) {
+                        server = server.copy(host = it.trim())
+                    }
+                    ConfigField("SSH Port", server.port) {
+                        server = server.copy(port = it.trim())
+                    }
+                    ConfigField("SSH Username", server.user) {
+                        server = server.copy(user = it)
+                    }
+                    ConfigField("SSH Password", server.pass, secret = true) {
+                        server = server.copy(pass = it)
+                    }
+                    ConfigField("SSH Host Key SHA-256", server.hostKeySha256) {
+                        server = server.copy(hostKeySha256 = it.trim())
+                    }
 
-                HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-                Text("DNS SETTINGS", color = Neon)
+                    when (server.sshMethod) {
+                        "Payload" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("PAYLOAD SETTINGS", color = Neon)
+                            ConfigField(
+                                "Custom Payload", server.customPayload, lines = 4
+                            ) { server = server.copy(customPayload = it) }
+                            ConfigField("SNI", server.sni) {
+                                server = server.copy(sni = it)
+                            }
+                            ConfigChoice(
+                                "SNI version", server.sniVersion,
+                                listOf("Default")
+                            ) { server = server.copy(sniVersion = it) }
+                            ConfigToggle(
+                                "Allow insecure",
+                                server.allowInsecure
+                            ) { server = server.copy(allowInsecure = it) }
+                        }
+                        "TLS" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("TLS SETTINGS", color = Neon)
+                            ConfigField("SNI", server.sni) {
+                                server = server.copy(sni = it)
+                            }
+                            ConfigChoice(
+                                "SNI version", server.sniVersion,
+                                listOf("Default")
+                            ) { server = server.copy(sniVersion = it) }
+                            ConfigToggle(
+                                "Allow insecure",
+                                server.allowInsecure
+                            ) { server = server.copy(allowInsecure = it) }
+                        }
+                        "SlowDNS" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("SLOWDNS SETTINGS", color = Neon)
+                            ConfigChoice(
+                                "Type", server.slowDnsType,
+                                listOf("Automatic")
+                            ) { server = server.copy(slowDnsType = it) }
+                            ConfigField("DNS", server.dnsServer) {
+                                server = server.copy(dnsServer = it)
+                            }
+                            ConfigField("NS (Nameserver)", server.nameserver) {
+                                server = server.copy(nameserver = it)
+                            }
+                            ConfigField("Public key", server.publicKey) {
+                                server = server.copy(publicKey = it)
+                            }
+                        }
+                        "Enhanced" -> {
+                            Text(
+                                "Enhanced method fields are not defined yet.",
+                                color = Muted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                } else if (isV2Ray) {
+                    Text("V2RAY SETTINGS", color = Neon)
+                    ConfigChoice(
+                        "Method", server.v2rayMethod,
+                        listOf("Payload", "TLS", "SlowDNS")
+                    ) { server = server.copy(v2rayMethod = it) }
 
-                ConfigField("DNS Server", server.dnsServer) {
-                    server = server.copy(dnsServer = it)
-                }
-                ConfigField("Nameserver", server.nameserver) {
-                    server = server.copy(nameserver = it)
-                }
-                ConfigField("Tunnel ID", server.tunnelId) {
-                    server = server.copy(tunnelId = it)
-                }
+                    ConfigChoice(
+                        "Server Type", server.v2rayServerType,
+                        listOf(
+                            "VMess", "VLESS", "Trojan", "Shadowsocks",
+                            "SOCKS5", "HTTP Proxy", "WireGuard", "Hysteria2"
+                        )
+                    ) {
+                        server = server.copy(v2rayServerType = it)
+                    }
 
-                HorizontalDivider(color = Neon.copy(alpha = 0.3f))
-                Text("CUSTOM PAYLOAD", color = Neon)
+                    HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                    Text("SERVER", color = Neon)
+                    ConfigField("Server Host", server.host) {
+                        server = server.copy(host = it.trim())
+                    }
+                    ConfigField("Server Port", server.port) {
+                        server = server.copy(port = it.trim())
+                    }
 
-                ConfigField("Custom Payload", server.customPayload, lines = 4) {
-                    server = server.copy(customPayload = it)
-                }
+                    when (server.v2rayServerType) {
+                        "VMess" -> {
+                            Text("ACCOUNT", color = Neon)
+                            ConfigField("UUID", server.user) {
+                                server = server.copy(user = it)
+                            }
+                            ConfigChoice(
+                                "Security", server.vmessSecurity,
+                                listOf("auto")
+                            ) { server = server.copy(vmessSecurity = it) }
+                        }
+                        "VLESS" -> {
+                            Text("ACCOUNT", color = Neon)
+                            ConfigField("UUID", server.user) {
+                                server = server.copy(user = it)
+                            }
+                            ConfigChoice(
+                                "Flow", server.vlessFlow,
+                                listOf("Default")
+                            ) { server = server.copy(vlessFlow = it) }
+                        }
+                        "Trojan", "Shadowsocks", "SOCKS5", "HTTP Proxy",
+                        "WireGuard", "Hysteria2" -> {
+                            Text("ACCOUNT", color = Neon)
+                            ConfigField("Username / ID", server.user) {
+                                server = server.copy(user = it)
+                            }
+                            ConfigField("Password", server.pass, secret = true) {
+                                server = server.copy(pass = it)
+                            }
+                        }
+                    }
 
-                Text("PROTOCOL CONFIGURATION", color = Neon)
+                    if (server.v2rayServerType == "VMess" ||
+                        server.v2rayServerType == "VLESS"
+                    ) {
+                        ConfigChoice(
+                            "Transport", server.transport,
+                            listOf(
+                                "RAW", "WebSocket", "gRPC", "mKCP",
+                                "HTTP Upgrade", "XHTTP"
+                            )
+                        ) { server = server.copy(transport = it) }
+                    }
 
-                ConfigField("Config / Share Link / JSON", server.config, lines = 6) {
-                    server = server.copy(config = it)
+                    when (server.v2rayMethod) {
+                        "Payload" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("PAYLOAD SETTINGS", color = Neon)
+                            ConfigField(
+                                "Custom Payload", server.customPayload, lines = 4
+                            ) { server = server.copy(customPayload = it) }
+                            ConfigField("SNI", server.sni) {
+                                server = server.copy(sni = it)
+                            }
+                            ConfigChoice(
+                                "SNI version", server.sniVersion,
+                                listOf("Default")
+                            ) { server = server.copy(sniVersion = it) }
+                            ConfigToggle(
+                                "Allow insecure",
+                                server.allowInsecure
+                            ) { server = server.copy(allowInsecure = it) }
+                        }
+                        "TLS" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("TLS SETTINGS", color = Neon)
+                            ConfigField("SNI", server.sni) {
+                                server = server.copy(sni = it)
+                            }
+                            ConfigChoice(
+                                "SNI version", server.sniVersion,
+                                listOf("Default")
+                            ) { server = server.copy(sniVersion = it) }
+                            ConfigToggle(
+                                "Allow insecure",
+                                server.allowInsecure
+                            ) { server = server.copy(allowInsecure = it) }
+                        }
+                        "SlowDNS" -> {
+                            HorizontalDivider(color = Neon.copy(alpha = 0.3f))
+                            Text("SLOWDNS SETTINGS", color = Neon)
+                            ConfigChoice(
+                                "Type", server.slowDnsType,
+                                listOf("Automatic")
+                            ) { server = server.copy(slowDnsType = it) }
+                            ConfigField("DNS", server.dnsServer) {
+                                server = server.copy(dnsServer = it)
+                            }
+                            ConfigField("NS (Nameserver)", server.nameserver) {
+                                server = server.copy(nameserver = it)
+                            }
+                            ConfigField("Public key", server.publicKey) {
+                                server = server.copy(publicKey = it)
+                            }
+                        }
+                    }
+
+                    ConfigField("Config / Share Link / JSON", server.config, lines = 5) {
+                        server = server.copy(config = it)
+                    }
+                } else {
+                    Text("GENERAL", color = Neon)
+                    ConfigField("Server Host / IP", server.host) {
+                        server = server.copy(host = it)
+                    }
+                    ConfigField("Server Port", server.port) {
+                        server = server.copy(port = it)
+                    }
+                    ConfigField("Username / UUID", server.user) {
+                        server = server.copy(user = it)
+                    }
+                    ConfigField("Password", server.pass, secret = true) {
+                        server = server.copy(pass = it)
+                    }
+                    ConfigField("SSH Host Key SHA-256", server.hostKeySha256) {
+                        server = server.copy(hostKeySha256 = it.trim())
+                    }
+                    Text("SSL / TLS", color = Neon)
+                    ConfigField("SSL Host", server.sslHost) {
+                        server = server.copy(sslHost = it)
+                    }
+                    ConfigField("SNI", server.sni) {
+                        server = server.copy(sni = it)
+                    }
+                    Text("PROXY SETTINGS", color = Neon)
+                    ConfigField("Proxy Host", server.proxyHost) {
+                        server = server.copy(proxyHost = it)
+                    }
+                    ConfigField("Proxy Port", server.proxyPort) {
+                        server = server.copy(proxyPort = it)
+                    }
+                    Text("DNS SETTINGS", color = Neon)
+                    ConfigField("DNS Server", server.dnsServer) {
+                        server = server.copy(dnsServer = it)
+                    }
+                    ConfigField("Nameserver", server.nameserver) {
+                        server = server.copy(nameserver = it)
+                    }
+                    ConfigField("Tunnel ID", server.tunnelId) {
+                        server = server.copy(tunnelId = it)
+                    }
+                    Text("CUSTOM PAYLOAD", color = Neon)
+                    ConfigField("Custom Payload", server.customPayload, lines = 4) {
+                        server = server.copy(customPayload = it)
+                    }
+                    Text("PROTOCOL CONFIGURATION", color = Neon)
+                    ConfigField("Config / Share Link / JSON", server.config, lines = 6) {
+                        server = server.copy(config = it)
+                    }
                 }
 
                 Text(

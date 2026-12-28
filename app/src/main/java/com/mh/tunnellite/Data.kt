@@ -62,7 +62,26 @@ data class Server(
     val proxyHost: String = "",
     val proxyPort: String = "",
     val customPayload: String = "",
-    val hostKeySha256: String = ""
+    val hostKeySha256: String = "",
+
+    // SSH form settings
+    val sshMode: String = "Standard",
+    val sshMethod: String = "Payload",
+
+    // TLS and Payload settings
+    val sniVersion: String = "Default",
+    val allowInsecure: Boolean = false,
+
+    // SlowDNS settings
+    val slowDnsType: String = "Automatic",
+    val publicKey: String = "",
+
+    // V2Ray server settings
+    val v2rayServerType: String = "VMess",
+    val v2rayMethod: String = "Payload",
+    val transport: String = "RAW",
+    val vmessSecurity: String = "auto",
+    val vlessFlow: String = "Default"
 ) {
     fun json() = JSONObject()
         .put("id", id)
@@ -83,6 +102,17 @@ data class Server(
         .put("proxyPort", proxyPort)
         .put("customPayload", customPayload)
         .put("hostKeySha256", hostKeySha256)
+        .put("sshMode", sshMode)
+        .put("sshMethod", sshMethod)
+        .put("sniVersion", sniVersion)
+        .put("allowInsecure", allowInsecure)
+        .put("slowDnsType", slowDnsType)
+        .put("publicKey", publicKey)
+        .put("v2rayServerType", v2rayServerType)
+        .put("v2rayMethod", v2rayMethod)
+        .put("transport", transport)
+        .put("vmessSecurity", vmessSecurity)
+        .put("vlessFlow", vlessFlow)
 
     fun error(): String? {
         if (name.isBlank()) return "Enter a configuration name"
@@ -250,7 +280,18 @@ fun fromJson(o: JSONObject) = Server(
     proxyHost = o.optString("proxyHost"),
     proxyPort = o.optString("proxyPort"),
     customPayload = o.optString("customPayload"),
-    hostKeySha256 = o.optString("hostKeySha256")
+    hostKeySha256 = o.optString("hostKeySha256"),
+    sshMode = o.optString("sshMode", "Standard"),
+    sshMethod = o.optString("sshMethod", "Payload"),
+    sniVersion = o.optString("sniVersion", "Default"),
+    allowInsecure = o.optBoolean("allowInsecure", false),
+    slowDnsType = o.optString("slowDnsType", "Automatic"),
+    publicKey = o.optString("publicKey"),
+    v2rayServerType = o.optString("v2rayServerType", "VMess"),
+    v2rayMethod = o.optString("v2rayMethod", "Payload"),
+    transport = o.optString("transport", "RAW"),
+    vmessSecurity = o.optString("vmessSecurity", "auto"),
+    vlessFlow = o.optString("vlessFlow", "Default")
 )
 
 private fun b64(s: String) =
