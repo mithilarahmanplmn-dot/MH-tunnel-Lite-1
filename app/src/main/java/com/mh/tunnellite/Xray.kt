@@ -376,12 +376,14 @@ private fun parseTrojan(uri: Uri): JSONObject {
 private fun parseShadowsocks(uri: Uri): JSONObject {
     var source = uri
 
-    // Legacy SIP002: ss://BASE64(method:password@host:port)
-    if (source.host.isNullOrBlank()) {
-        val encoded = source.toString()
-            .substringAfter("://", "")
-            .substringBefore("#")
-            .trim()
+    // Legacy format: the complete method:password@host:port is Base64.
+    val rawLink = source.toString()
+        .substringAfter("://", "")
+        .substringBefore("#")
+        .trim()
+
+    if (!rawLink.contains("@")) {
+        val encoded = rawLink
 
         require(encoded.isNotBlank()) {
             "Shadowsocks link খালি"
